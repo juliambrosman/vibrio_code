@@ -1,0 +1,27 @@
+#!/bin/bash
+# Nextflow "head" job: it does no heavy work itself; it submits each step as its own PBS job.
+# Submit from the project folder:   qsub run_pipeline.pbs
+#
+# PBS Pro syntax below. For Torque use instead:  #PBS -l nodes=1:ppn=2,mem=8gb
+#PBS -N vibrio_phylo
+#PBS -l select=1:ncpus=2:mem=8gb
+#PBS -l walltime=96:00:00
+#PBS -j oe
+#PBS -o vibrio_phylo.log
+
+cd "${PBS_O_WORKDIR:-.}"
+
+module load singularity
+module load nextflow 2>/dev/null || module load java 2>/dev/null || true   # adjust to your site
+NXF=$(command -v nextflow || echo ./nextflow)
+
+export NXF_OPTS='-Xms1g -Xmx4g'
+
+# Change -profile to "pbs" on Torque, add --queue <name> / --pbs_account <id> if your site needs them.
+$NXF run main.nf \
+    -profile pbspro \
+    -resume \
+    --tree_method both \
+    --queue route \
+    --genomes "//mnt/s1/labs/brown/projects/solomon/vibrio_genomics/genome_assemblies/*.fasta"
+    
