@@ -81,10 +81,10 @@ process GTOTREE {
 
     script:
     """
-    # The conda activation that normally sets this does not run inside the container
-    if [ -z "\${GToTree_HMM_dir:-}" ]; then
-        export GToTree_HMM_dir="\$(find /usr/local -type d -name hmm_sets 2>/dev/null | head -n1)/"
-    fi
+    # GToTree downloads its HMM sets on first use and needs a WRITABLE directory.
+    # The container is read-only, so use a persistent folder on the project filesystem
+    # (bound into the container via containerOptions in nextflow.config).
+    export GToTree_HMM_dir="${params.gtotree_hmm_dir}/"
 
     # Give every genome the same id the rest of the pipeline uses
     mkdir genomes
@@ -101,7 +101,12 @@ process GTOTREE {
         -j ${task.cpus} \\
         -o gtotree_out
 
-    cp \$(ls gtotree_out/Aligned_SCGs*.faa | head -n1) scg_alignment.faa
+    aln=\$(ls gtotree_out/Aligned_SCGs*.faa 2>/dev/null | head -n1 || true)
+    if [ -z "\$aln" ]; then
+        echo "GToTree finished but produced no Aligned_SCGs*.faa; see gtotree_out/ and .command.out" >&2
+        exit 1
+    fi
+    cp "\$aln" scg_alignment.faa
     """
 }
 
@@ -154,6 +159,7 @@ workflow {
         error "--tree_method must be panaroo, gtotree, both or none"
 
     db = file(params.bakta_db, checkIfExists: true)
+    file(params.gtotree_hmm_dir).mkdirs()   // must exist before it is bound into the GToTree container
 
     queries   = Channel.fromPath(params.genomes, checkIfExists: true)
                        .map { f -> tuple(sampleId(f), true, f) }
