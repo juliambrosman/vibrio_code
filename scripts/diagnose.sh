@@ -35,7 +35,7 @@ if [[ -f $NFLOG ]]; then
   grep -E "Pipeline completed|Execution cancelled|Execution complete" $NFLOG | tail -2 | strip | cut -c1-200
   echo "-- tasks per status (from .nextflow.log) --"
   for s in COMPLETED FAILED ABORTED; do
-    printf '%s: %s\n' "$s" "$(grep -c "status=$s" $NFLOG)"
+    printf '%s: %s\n' "$s" "$(grep -c "status: $s" $NFLOG)"
   done
 else
   echo "no $NFLOG here (run this from the folder you launched in)"
@@ -54,15 +54,22 @@ if [[ -f $NFLOG ]]; then
   for d in "${DIRS[@]}"; do
     echo; echo "--- $d"
     echo "exit code: $(cat "$d/.exitcode" 2>/dev/null || echo '?')"
-    echo "command (first lines of .command.sh):"; head -12 "$d/.command.sh" 2>/dev/null | cut -c1-160
-    echo "-- .command.err (last 25) --"; tail -25 "$d/.command.err" 2>/dev/null | strip | cut -c1-220
+    echo "command (first lines of .command.sh):"; { head -4 "$d/.command.sh"; echo "   [...]"; tail -12 "$d/.command.sh"; } 2>/dev/null | cut -c1-160
+    echo "-- .command.err (last 25, progress bars removed) --"; tr '\r' '\n' < "$d/.command.err" 2>/dev/null | strip | grep -v 'it/s\]' | tail -25 | cut -c1-220
+    echo "-- files in task dir --"; ls "$d" 2>/dev/null | head -20 | tr '\n' ' '; echo
     echo "-- .command.out (last 25) --"; tail -25 "$d/.command.out" 2>/dev/null | strip | cut -c1-220
   done
 fi
 
-echo; echo "=== end of PBS log (last 15 lines, de-duplicated progress) ==="
+echo; echo "=== last error block in PBS log ==="
 LOG=$(ls -t *.log 2>/dev/null | grep -v diagnose_report | head -1)
-[[ -n $LOG ]] && { echo "($LOG)"; strip < "$LOG" | grep -v '^\s*$' | tail -15 | cut -c1-200; }
+if [[ -n $LOG ]]; then
+  echo "($LOG)"
+  strip < "$LOG" | tr '\r' '\n' | grep -v 'it/s\]' > /tmp/diag_pbs.$$
+  n=$(grep -n 'ERROR ~' /tmp/diag_pbs.$$ | tail -1 | cut -d: -f1)
+  if [[ -n $n ]]; then sed -n "${n},$((n+30))p" /tmp/diag_pbs.$$ | cut -c1-220; else tail -15 /tmp/diag_pbs.$$ | cut -c1-200; fi
+  rm -f /tmp/diag_pbs.$$
+fi
 } 2>&1 | tee "$OUT"
 
 echo; echo "Saved to $OUT. Paste its contents (or the file) into the chat."
