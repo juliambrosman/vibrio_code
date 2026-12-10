@@ -168,12 +168,18 @@ workflow {
                     : Channel.empty()
 
     // Relatives only need Bakta when the Panaroo (core-gene) tree is requested
-    BAKTA(queries.mix('panaroo' in methods ? relatives : Channel.empty()), db)
+    // --core_alignment <file>: reuse an existing Panaroo core alignment and skip Bakta-on-relatives + Panaroo
+    def have_aln = params.core_alignment ? true : false
+    BAKTA(queries.mix('panaroo' in methods && !have_aln ? relatives : Channel.empty()), db)
 
     alignments = Channel.empty()
     if ('panaroo' in methods) {
-        PANAROO(BAKTA.out.gff.collect())
-        alignments = alignments.mix(PANAROO.out.aln.map { a -> tuple('core_genome', a) })
+        if (have_aln) {
+            alignments = alignments.mix(Channel.fromPath(params.core_alignment, checkIfExists: true).map { a -> tuple('core_genome', a) })
+        } else {
+            PANAROO(BAKTA.out.gff.collect())
+            alignments = alignments.mix(PANAROO.out.aln.map { a -> tuple('core_genome', a) })
+        }
     }
     if ('gtotree' in methods) {
         GTOTREE(queries.mix(relatives).map { id, q, f -> f }.collect())
