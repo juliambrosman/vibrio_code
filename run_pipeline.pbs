@@ -22,6 +22,7 @@ $NXF run main.nf \
     -profile pbspro \
     -resume \
     --tree_method both \
-    --queue route \
-    --genomes "//mnt/s1/labs/brown/projects/solomon/vibrio_genomics/genome_assemblies/*.fasta"
+    --queue normal \
+    --genomes "/mnt/s1/labs/brown/projects/solomon/vibrio_genomics/genome_assemblies/*.fasta" \
+    --core_alignment /mnt/s1/labs/brown/projects/solomon/vibrio_genomics/vibrio_code/work/ac/d9c9a2f3d08ee13b138b0ef78c3132/core_alignment.aln
     
